@@ -48,9 +48,14 @@ services:
 
   # ── FastAPI Server ───────────────────────────────────────────────────────────
   # Serve web UI (playground, reader) và REST API cho Chrome extension.
+  # Build 1 image duy nhất (manga-translator:latest) và dùng chung cho worker + beat
+  # để tránh nhân bản 3× dung lượng (~15GB/image) và giảm tải RAM/disk ảo WSL2.
   api:
+    image: manga-translator:latest
     build: .
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # Cho phép container gọi Ollama trên máy host (Windows/WSL)
     ports:
       - "8000:8000"        # Máy host:container — truy cập http://localhost:8000
     env_file: .env         # Đọc GEMINI_API_KEYS và các user secrets
@@ -81,10 +86,12 @@ services:
 
   # ── Celery Worker ────────────────────────────────────────────────────────────
   # Nhận task từ Redis queue và thực hiện xử lý nền (dịch chapter, render ảnh...).
-  # -P threads -c 1 : dùng thread pool, 1 worker (phù hợp với async code)
+  # Dùng chung image với api (không build lại).
   worker:
-    build: .
+    image: manga-translator:latest
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     env_file: .env
     environment:
       REDIS_URL: "redis://redis:6379/0"
@@ -107,9 +114,9 @@ services:
 
   # ── Celery Beat ──────────────────────────────────────────────────────────────
   # Scheduler cho periodic tasks (cleanup jobs cũ, reset key stats theo ngày...).
-  # CHỈ chạy 1 instance (nhiều beat = duplicate tasks).
+  # Dùng chung image với api (không build lại).
   beat:
-    build: .
+    image: manga-translator:latest
     restart: unless-stopped
     env_file: .env
     environment:

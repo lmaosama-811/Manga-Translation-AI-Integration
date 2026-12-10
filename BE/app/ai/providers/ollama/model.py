@@ -23,9 +23,7 @@ logger = logging.getLogger(__name__)
 
 # Danh sách model Ollama khai báo ở BE (FE Playground & Extension tự động đồng bộ theo danh sách này)
 AVAI_OLLAMA_MODELS: list[str] = [
-    "gemma3:12b",
-    "qwen2.5vl:7b",
-    "minicpm-v:8b",
+    "huihui_ai/gemma-4-abliterated:12b",
 ]
 
 
