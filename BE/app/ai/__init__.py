@@ -1,38 +1,37 @@
 """
 Package: app.ai
-Description: Provides factories to build concrete VLM instances and key/model pool helpers.
+Description: Central AI package — triggers provider registration (Gemini, Ollama, ...)
+             and exposes ModelRegistry & factory helpers.
 """
 
-from app.ai.base_model import BaseModel
-from app.ai.gemini import GeminiModel, AVAI_GEMINI_MODELS
-from app.ai.ollama import OllamaModel, AVAI_OLLAMA_MODELS
+from app.ai.base_model import BaseAIModel, DEFAULT_MANGA_USER_PROMPT
+from app.ai.registry import ModelRegistry
+
+# Import concrete providers package so @ModelRegistry.register decorators execute on package load
+from app.ai.providers import (
+    AVAI_GEMINI_MODELS,
+    AVAI_OLLAMA_MODELS,
+    GEMINI_REQUESTS_PARALLEL_LIMITS,
+    GeminiModel,
+    OllamaModel,
+)
 
 
-def get_vlm_model(model_name: str, api_key: str = "") -> BaseModel:
+def get_ai_model(model_name: str) -> BaseAIModel:
     """
-    Factory: returns a concrete VLM instance based on the model name string.
-
-    Routing rules (evaluated in order):
-      "gemini-*"                    → GeminiModel (requires api_key)
-      anything else                 → OllamaModel (local)
+    Open-Closed Factory: trả về concrete `BaseAIModel` thông qua `ModelRegistry`.
     """
-    name_clean = model_name.strip()
-    name_lower = name_clean.lower()
-
-    if name_lower.startswith("gemini"):
-        return GeminiModel(name_clean, api_key)
-    else:
-        return OllamaModel(name_clean)
+    return ModelRegistry.create(model_name)
 
 
-
-
-def get_fallback_model_names(primary_model_name: str) -> list[str]:
-    """
-    Returns an ordered list of fallback Gemini model names, excluding the primary model.
-    Used by the FallbackEngine to build the model cascade.
-    """
-    all_models = AVAI_GEMINI_MODELS + AVAI_OLLAMA_MODELS
-
-    primary_lower = primary_model_name.strip().lower()
-    return [m for m in all_models if m.lower() != primary_lower]
+__all__ = [
+    "BaseAIModel",
+    "DEFAULT_MANGA_USER_PROMPT",
+    "ModelRegistry",
+    "GeminiModel",
+    "OllamaModel",
+    "AVAI_GEMINI_MODELS",
+    "AVAI_OLLAMA_MODELS",
+    "GEMINI_REQUESTS_PARALLEL_LIMITS",
+    "get_ai_model",
+]

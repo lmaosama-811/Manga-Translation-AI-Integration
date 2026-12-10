@@ -430,7 +430,7 @@ async def scrape_test(payload: ScrapePayload) -> JSONResponse:
     Flow: filter anh -> tim/tao manga DB -> download tat ca anh -> dich.
     """
     from app.services.db_service import AsyncSessionLocal
-    from app.api.routes.translate import translate_chapter
+    from app.pipelines.manga_pipeline import manga_pipeline
 
     meta     = payload.metadata
     all_imgs = payload.image_urls
@@ -473,11 +473,14 @@ async def scrape_test(payload: ScrapePayload) -> JSONResponse:
     logger.info(f"  [>] Bat dau dich {len(images_bytes)} trang...")
     logger.info("=" * 60)
 
-    result = await translate_chapter(
+    result = await manga_pipeline.translate_chapter(
         images_bytes,
         manga_id=manga_id,
         manga_name=clean_title,
         chapter_number=clean_chapter,
+        mode=payload.mode,
+        model_name=payload.model,
+        genre_list=payload.genre_list,
     )
 
     logger.info("=" * 60)
@@ -516,7 +519,10 @@ async def scrape_submit(payload: ScrapePayload) -> JSONResponse:
     all_imgs  = payload.image_urls
     is_novel  = payload.mode == "novel"
 
+    # Làm sạch tên truyện và tách số chapter từ raw title 
     clean_title, clean_chapter = parse_title_and_chapter(meta.title, meta.chapter)
+
+    # Tra cứu ID chuẩn trên Anilist
     async with AsyncSessionLocal() as session:
         manga_id, canonical_name = await resolve_manga_id(
             clean_title, session, is_novel=is_novel
@@ -552,7 +558,7 @@ async def scrape_submit(payload: ScrapePayload) -> JSONResponse:
     )
 
     async def _run():
-        from app.services.translation_strategies import get_strategy, JobContext
+        from app.pipelines.strategies import get_strategy, JobContext
         try:
             ctx = JobContext(
                 payload=payload,
@@ -779,7 +785,7 @@ async def _scrape_and_translate(url: str, body: UrlScrapePayload, job_id: str) -
             f"type={job['content_type']}, pages={total_items}"
         )
         #Phase 3: Translate
-        from app.services.translation_strategies import get_strategy, JobContext
+        from app.pipelines.strategies import get_strategy, JobContext
 
         payload = ScrapePayload(
             metadata=MangaMetadata(

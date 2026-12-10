@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, Asyn
 
 from app.schemas import GlossaryTerm
 from app.services.db_service import GlossaryCRUD
-from app.ai.base_model import BaseModel
+from app.ai.base_model import BaseAIModel
 from app.prompts.image_main_prompt import SYSTEM_PROMPT
 from app.prompts.novel_prompt import _NOVEL_SYSTEM_PROMPT_TEMPLATE
 from app.services.glossary_service import aggregate_and_save_glossary, load_glossary_for_manga
@@ -26,7 +26,7 @@ from app.services.glossary_service import aggregate_and_save_glossary, load_glos
 
 class TestGlossaryPromptRendering(unittest.TestCase):
     def test_manga_prompt_without_glossary(self):
-        prompt = BaseModel.build_system_prompt(
+        prompt = BaseAIModel.build_system_prompt(
             SYSTEM_PROMPT,
             genre=["Action"],
             manga_name="Hunter x Hunter",
@@ -38,7 +38,7 @@ class TestGlossaryPromptRendering(unittest.TestCase):
         self.assertIn("Hunter x Hunter", prompt)
 
     def test_manga_prompt_with_empty_glossary(self):
-        prompt = BaseModel.build_system_prompt(
+        prompt = BaseAIModel.build_system_prompt(
             SYSTEM_PROMPT,
             genre=["Action"],
             manga_name="Hunter x Hunter",
@@ -54,7 +54,7 @@ class TestGlossaryPromptRendering(unittest.TestCase):
             ("Domain Expansion", "Bành Trướng Lãnh Địa"),
             ("Bankai", "Vạn Khai, Giải phóng kiếm"),
         ]
-        prompt = BaseModel.build_system_prompt(
+        prompt = BaseAIModel.build_system_prompt(
             SYSTEM_PROMPT,
             genre=["Action", "Fantasy"],
             manga_name="Hunter x Hunter",
@@ -70,7 +70,7 @@ class TestGlossaryPromptRendering(unittest.TestCase):
 
     def test_novel_prompt_with_terms(self):
         terms = [("Qi Condensation", "Ngưng Khí Kỳ")]
-        prompt = BaseModel.build_system_prompt(
+        prompt = BaseAIModel.build_system_prompt(
             _NOVEL_SYSTEM_PROMPT_TEMPLATE,
             genre=["Cultivation"],
             manga_name="A Will Eternal",

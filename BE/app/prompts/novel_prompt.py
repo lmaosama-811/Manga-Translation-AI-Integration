@@ -6,7 +6,7 @@ Description: System prompt và response schema cho dịch novel (web novel / lig
 Điểm khác biệt so với manga prompt (image_main_prompt.py):
   - Input: plain text (đoạn văn) thay vì ảnh
   - Output: translated_text (string dài) thay vì translations[] (array bbox)
-  - Prompt rendering dùng chung BaseModel.build_system_prompt()
+  - Prompt rendering dùng chung BaseAIModel.build_system_prompt()
 """
 
 # ---------------------------------------------------------------------------

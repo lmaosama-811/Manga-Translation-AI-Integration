@@ -2,7 +2,7 @@
 Module: app.celery_tasks.periodic_task
 Description: Định nghĩa Celery periodic task chạy mỗi ngày vào giờ reset quota của Gemini.
 
-Task này gọi KeyManager.reset_daily_tracking() để:
+Task này gọi `GeminiModel.reset_daily_quota()` (nơi đóng gói KeyManager của Gemini) để:
   - Xóa toàn bộ exhausted_models trên mọi Key
   - Xóa reset_day trên mọi Key
   - Lưu trạng thái mới xuống keys_state.json
@@ -10,7 +10,7 @@ Task này gọi KeyManager.reset_daily_tracking() để:
 
 import logging
 from app.celery_tasks.celery_config import celery_app
-from app.ai.key_manager import KeyManager
+from app.ai.providers.gemini import GeminiModel
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
     name="app.celery_tasks.periodic_task.reset_gemini_daily_quota",
     bind=True,
     max_retries=3,
-    default_retry_delay=60,  # Retry sau 60 giây nếu thất bại
+    default_retry_delay=60,
 )
 def reset_gemini_daily_quota(self):
     """
@@ -29,10 +29,9 @@ def reset_gemini_daily_quota(self):
     """
     logger.info("⏰ [Celery Beat] Bắt đầu reset Gemini daily quota tracking...")
     try:
-        key_manager = KeyManager()
-        key_manager.reset_daily_tracking()
+        count = GeminiModel.reset_daily_quota()
         logger.info(
-            f"✅ [Celery Beat] Reset thành công {len(key_manager.keys)} API key(s). "
+            f"✅ [Celery Beat] Reset thành công {count} API key(s). "
             "Tất cả key và model đã được khôi phục quota."
         )
     except Exception as exc:

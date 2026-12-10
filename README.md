@@ -121,9 +121,19 @@ docker-compose up --build
 
 # 4. Open the Playground
 #    http://localhost:8000
+#    (Hoặc http://127.0.0.1:8000 nếu dùng WSL2 trên Windows)
 ```
 
 > **Subsequent runs:** `docker-compose up` (uses cached layers, starts in seconds)
+
+> [!NOTE]
+> **Lưu ý khi chạy Docker trên Windows + WSL2:**
+> - Nếu trình duyệt không truy cập được `http://localhost:8000` (do xung đột IPv6 `::1` giữa Windows và WSL2), hãy dùng địa chỉ IPv4 trực tiếp: **`http://127.0.0.1:8000`** (và `http://127.0.0.1:8000/reader` cho trang đọc).
+> - Nếu muốn Docker container (`api`) gọi tới **Ollama đang chạy trên máy host (Windows/WSL)**, hãy cấu hình trong `.env`:
+>   ```env
+>   OLLAMA_API_URL=http://host.docker.internal:11434/api/chat
+>   ```
+>   *(Và nhớ bật `OLLAMA_HOST=0.0.0.0` trước khi chạy `ollama serve` để container kết nối được).*
 
 ### Option B — Manual / Local Development
 

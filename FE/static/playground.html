@@ -600,7 +600,7 @@
         </div>
         <div
             style="font-size: 0.85rem; color: var(--text-mute); font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase;">
-            FastAPI &bull; Gemini
+            FastAPI &bull; Gemini &bull; Ollama Local
         </div>
     </header>
 
@@ -620,7 +620,12 @@
                         <div class="provider-tab active" data-provider="gemini">
                             <span class="tab-icon">✦</span>
                             <span class="tab-name">GEMINI</span>
-                            <span class="tab-badge">GOOGLE</span>
+                            <span class="tab-badge">CLOUD</span>
+                        </div>
+                        <div class="provider-tab" data-provider="ollama">
+                            <span class="tab-icon">🖥️</span>
+                            <span class="tab-name">OLLAMA</span>
+                            <span class="tab-badge">LOCAL</span>
                         </div>
                     </div>
                 </div>
@@ -903,27 +908,83 @@
         let selectedFiles = [];
         let originalDataURLs = []; // previews for multi-page display
 
-        // ── Provider / Model data ──────────────────────────────────────
+        // ── Provider / Model data (Fallback tĩnh + Tự động đồng bộ từ GET /models của BE) ──
         const PROVIDERS = {
             gemini: {
+                key: 'gemini',
+                label: 'Google Gemini (Cloud)',
                 models: [
-                    { value: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash — Mới nhất (Khuyên dùng)' },
+                    { value: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash — Cân bằng (Khuyên dùng)' },
                     { value: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash Lite — Nhanh nhất' },
                     { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash — Ổn định' },
+                ]
+            },
+            ollama: {
+                key: 'ollama',
+                label: 'Ollama (Local GPU)',
+                models: [
+                    { value: 'gemma3:12b', label: 'gemma3:12b (Local)' },
+                    { value: 'qwen2.5vl:7b', label: 'qwen2.5vl:7b (Local)' },
                 ]
             }
         };
 
         let currentProvider = 'gemini';
 
+        function renderProviderTabs() {
+            const tabsEl = document.getElementById('provider-tabs');
+            const badgeMap = { gemini: ['✦', 'CLOUD'], ollama: ['🖥️', 'LOCAL'] };
+            tabsEl.innerHTML = '';
+            Object.keys(PROVIDERS).forEach(pKey => {
+                const [icon, badge] = badgeMap[pKey] || ['⚡', 'AI'];
+                const div = document.createElement('div');
+                div.className = `provider-tab ${pKey === currentProvider ? 'active' : ''}`;
+                div.dataset.provider = pKey;
+                div.innerHTML = `
+                    <span class="tab-icon">${icon}</span>
+                    <span class="tab-name">${pKey.toUpperCase()}</span>
+                    <span class="tab-badge">${badge}</span>
+                `;
+                tabsEl.appendChild(div);
+            });
+        }
+
         function populateModels(provider) {
             modelSelect.innerHTML = '';
-            PROVIDERS[provider].models.forEach(m => {
+            const list = (PROVIDERS[provider] && PROVIDERS[provider].models) || [];
+            if (list.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = '';
+                opt.textContent = '(Chưa khai báo model trong BE)';
+                modelSelect.appendChild(opt);
+                return;
+            }
+            list.forEach(m => {
                 const opt = document.createElement('option');
                 opt.value = m.value;
                 opt.textContent = m.label;
                 modelSelect.appendChild(opt);
             });
+        }
+
+        async function syncCapabilitiesFromBackend() {
+            try {
+                const res = await fetch('/models');
+                if (!res.ok) return;
+                const cap = await res.json();
+                if (cap && cap.providers) {
+                    Object.keys(cap.providers).forEach(pKey => {
+                        PROVIDERS[pKey] = cap.providers[pKey];
+                    });
+                    if (!PROVIDERS[currentProvider]) {
+                        currentProvider = Object.keys(PROVIDERS)[0] || 'gemini';
+                    }
+                    renderProviderTabs();
+                    populateModels(currentProvider);
+                }
+            } catch (e) {
+                console.warn('Fallback danh sách model mặc định (chưa kết nối /models):', e);
+            }
         }
 
         // Provider tab click handler
@@ -936,8 +997,9 @@
             populateModels(currentProvider);
         });
 
-        // Init model list for default provider
+        // Init model list & fetch dynamic models from BE
         populateModels(currentProvider);
+        syncCapabilitiesFromBackend();
 
         // Trigger file input
         dropzone.addEventListener('click', () => fileInput.click());

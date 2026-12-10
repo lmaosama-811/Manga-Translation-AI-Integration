@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     GEMINI_API_KEYS: list[str] = [""]          # Free tier keys — Async + Sync mode
     GEMINI_PRO_API_KEYS: list[str] = [""]      # Pro/Paid tier keys — Rich Mode only
     OLLAMA_API_URL: str = "http://localhost:11434/api/chat"
+    OLLAMA_MAX_CONCURRENCY: int = 2            # Số request VLM/LLM chạy song song tối đa trên Local GPU
 
     # Redis / Celery broker
     REDIS_URL: str = "redis://localhost:6379/0"  # Upstash URL khi deploy cloud

@@ -11,30 +11,46 @@
 
 // ─── Config ────────────────────────────────────────────────────────────────
 
-const BACKEND_URL = "http://localhost:8000/scrape/submit";
+const BACKEND_BASE = "http://localhost:8000";
+const BACKEND_URL  = `${BACKEND_BASE}/scrape/submit`;
 
 const GENRES = [
   { key: "action",        label: "⚔️ Hành động" },
-  { key: "romance",       label: "💕 Lãng mạn"  },
   { key: "comedy",        label: "😄 Hài hước"  },
-  { key: "horror",        label: "👻 Kinh dị"   },
-  { key: "fantasy",       label: "🔮 Giả tưởng" },
-  { key: "adventure",     label: "🗺️ Phiêu lưu" },
-  { key: "slice_of_life", label: "🌸 Cuộc sống" },
-  { key: "supernatural",  label: "✨ Siêu nhiên"},
-  { key: "school",        label: "🏫 Học đường" },
-  { key: "sports",        label: "⚽ Thể thao"  },
-  { key: "shounen",       label: "🌟 Shounen"   },
-  { key: "shoujo",        label: "🌹 Shoujo"    },
-  { key: "isekai",        label: "🌀 Isekai"    },
-  { key: "mystery",       label: "🔍 Bí ẩn"    },
+  { key: "historical",    label: "📜 Cổ phong"  },
+  { key: "mysterious",    label: "👁️ Bí ẩn / Kinh dị" },
 ];
 
-const MODELS = [
-  { value: "gemini-3.1-flash-lite", label: "Flash Lite — Nhanh nhất"   },
-  { value: "gemini-3.5-flash",      label: "Flash 3.5 — Cân bằng"      },
-  { value: "gemini-2.5-flash",      label: "Flash 2.5 — Chất lượng cao" },
+let MODELS = [
+  { value: "gemini-3.1-flash-lite", label: "[Gemini] Flash Lite — Nhanh nhất"   },
+  { value: "gemini-3.5-flash",      label: "[Gemini] Flash 3.5 — Cân bằng"      },
+  { value: "gemini-2.5-flash",      label: "[Gemini] Flash 2.5 — Ổn định"       },
+  { value: "gemma3:12b",            label: "[Local] gemma3:12b"                 },
+  { value: "qwen2.5vl:7b",          label: "[Local] qwen2.5vl:7b"               },
 ];
+
+// Đồng bộ danh sách model động từ BE (GET /models)
+async function refreshModelsFromBackend() {
+  try {
+    const resp = await fetch(`${BACKEND_BASE}/models`);
+    if (!resp.ok) return;
+    const cap = await resp.json();
+    if (cap && Array.isArray(cap.models) && cap.models.length > 0) {
+      MODELS = cap.models.map(m => ({
+        value: m.value,
+        label: `[${(m.provider || 'ai').toUpperCase()}] ${m.label}`,
+      }));
+      const sel = document.getElementById("mt-model-select");
+      if (sel) {
+        sel.innerHTML = MODELS.map(
+          m => `<option value="${m.value}" ${_model === m.value ? "selected" : ""}>${m.label}</option>`
+        ).join("");
+      }
+    }
+  } catch (_) {
+    // Giữ fallback MODELS mặc định khi server chưa bật
+  }
+}
 
 // Trạng thái người dùng đã chọn trong panel
 let _mode   = "async";
@@ -354,9 +370,9 @@ function showSetupPanel() {
       </div>
     </div>
 
-    <!-- Model (hiện khi sync, rich hoặc novel) -->
-    <div id="mt-model-section" style="display:${(_mode === 'sync' || _mode === 'rich' || _mode === 'novel') ? 'block' : 'none'};margin-top:10px;">
-      <div class="mt-label" style="margin-bottom:6px;">Model</div>
+    <!-- Model (luôn cho phép chọn để chạy được cả Gemini lẫn Local Model ở mọi mode; nếu chọn Gemini + Async thì BE tự ép Flash Lite) -->
+    <div id="mt-model-section" style="display:block;margin-top:10px;">
+      <div class="mt-label" style="margin-bottom:6px;">Model (Cloud / Local Ollama)</div>
       <div class="mt-model-wrap">
         <select class="mt-select" id="mt-model-select">
           ${MODELS.map(m => `<option value="${m.value}" ${_model === m.value ? 'selected' : ''}>${m.label}</option>`).join("")}
@@ -406,11 +422,11 @@ function showSetupPanel() {
       panel.querySelectorAll(".mt-mode-opt").forEach(o => o.classList.remove("active"));
       opt.classList.add("active");
       _mode = opt.dataset.mode;
-      // Hiện model selector khi chọn sync, rich hoặc novel
-      const modelSec = panel.querySelector("#mt-model-section");
-      modelSec.style.display = (_mode === "sync" || _mode === "rich" || _mode === "novel") ? "block" : "none";
     });
   });
+
+  // Fetch danh sách model mới nhất từ BE
+  refreshModelsFromBackend();
 
   // Event: chọn model
   panel.querySelector("#mt-model-select").addEventListener("change", (e) => {
@@ -1034,9 +1050,9 @@ async function sendToBackend(metadata, imageUrls, textParagraphs = []) {
     total_pages:     resolvedUrls.length || textParagraphs.length,
     cookies:         document.cookie,
     user_agent:      navigator.userAgent,
-    // Cài đặt người dùng chọn trong Setup Panel
+    // Cài đặt người dùng chọn trong Setup Panel (luôn gửi _model để hỗ trợ Local Ollama cả ở mode async)
     mode:            _mode,
-    model:           (_mode === "sync" || _mode === "rich" || _mode === "novel") ? _model : undefined,
+    model:           _model,
     genre_list:      Array.from(_genres),
   };
 

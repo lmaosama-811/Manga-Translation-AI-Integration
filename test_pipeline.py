@@ -60,20 +60,20 @@ async def test_single_image(
 ) -> dict:
     """
     Dịch 1 ảnh manga, lưu kết quả vào output_dir.
-    Gọi trực tiếp vào _translate_single_page (giống Playground endpoint).
+    Gọi trực tiếp vào `manga_pipeline.translate_single_page`.
     """
-    from app.api.routes.translate import _translate_single_page
+    from app.pipelines.manga_pipeline import manga_pipeline
 
     logger.info(f"[Page {page_index}] Bắt đầu dịch: {image_path.name}")
     t_start = time.perf_counter()
 
     file_bytes = image_path.read_bytes()
 
-    result = await _translate_single_page(
+    result = await manga_pipeline.translate_single_page(
         file_bytes,
         manga_id=manga_id,
         page_index=page_index,
-        model=model,
+        model_name=model,
         genre_list=genre_list,
         manga_name=image_path.stem,
     )

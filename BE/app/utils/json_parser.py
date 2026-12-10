@@ -67,6 +67,7 @@ def parse_vlm_json(response_content: str) -> dict[str, Any]:
     Expected VLM output:
     {
         "translations": [...],
+        "new_terms_discovered": [...],  # optional placeholder
         "has_dialogue": true/false
     }
     
@@ -74,6 +75,10 @@ def parse_vlm_json(response_content: str) -> dict[str, Any]:
     If parsing fails entirely, returns a dict with empty translations and has_dialogue=False.
     """
     json_str = response_content.strip()
+
+    # Strip reasoning <think>...</think> blocks if produced by local thinking models
+    if "<think>" in json_str:
+        json_str = re.sub(r"<think>[\s\S]*?</think>", "", json_str).strip()
     
     # Strip markdown block formatting if present
     if "```" in json_str:
@@ -99,6 +104,7 @@ def parse_vlm_json(response_content: str) -> dict[str, Any]:
         logger.warning("VLM returned legacy flat array format. Wrapping into new schema.")
         return {
             "translations": data,
+            "new_terms_discovered": [],
             "has_dialogue": len(data) > 0,
         }
     
@@ -117,9 +123,14 @@ def _normalize_response(data: dict) -> dict[str, Any]:
     has_dialogue = data.get("has_dialogue", len(translations) > 0)
     if not isinstance(has_dialogue, bool):
         has_dialogue = bool(has_dialogue)
+
+    new_terms = data.get("new_terms_discovered", [])
+    if not isinstance(new_terms, list):
+        new_terms = []
     
     return {
         "translations": translations,
+        "new_terms_discovered": new_terms,
         "has_dialogue": has_dialogue,
     }
 
@@ -128,6 +139,7 @@ def _empty_response() -> dict[str, Any]:
     """Returns a safe empty response when parsing fails."""
     return {
         "translations": [],
+        "new_terms_discovered": [],
         "has_dialogue": False,
     }
 
